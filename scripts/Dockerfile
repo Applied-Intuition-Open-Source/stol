@@ -17,6 +17,6 @@ FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && \
     apt-get install -y --no-install-recommends \
-      xfsprogs git openssh-client ca-certificates gcc make liburing-dev \
+      btrfs-progs xfsprogs git openssh-client ca-certificates gcc make liburing-dev \
       python3 gdisk && \
     rm -rf /var/lib/apt/lists/*

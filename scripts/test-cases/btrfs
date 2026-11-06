@@ -1,0 +1,53 @@
+#!/bin/bash
+
+set -euo pipefail
+
+scratch="$(mktemp -d)"
+loop=""
+cleanup() {
+  if mountpoint -q "$scratch/mount"; then
+    umount "$scratch/mount" || return
+  fi
+  if [[ -n "$loop" ]]; then
+    losetup -d "$loop" || return
+  fi
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
+
+mkdir "$scratch/mount"
+truncate -s 256M "$scratch/btrfs.img"
+loop_device="$(losetup -f)"
+mknod "$loop_device" b 7 "${loop_device##/dev/loop}" 2>/dev/null || true
+loop="$(losetup --find --show "$scratch/btrfs.img")"
+mkfs.btrfs -q "$loop"
+mount "$loop" "$scratch/mount"
+
+chmod 755 "$scratch"
+chown nobody "$scratch/mount"
+runuser -u nobody -- env HOME="$scratch/mount" STOL_ROOT="$scratch/mount/stol" bash -eu <<'BTRFS_TEST'
+git config --global user.email test@example.com
+git config --global user.name test
+mkdir "$STOL_ROOT"
+
+stol init initialized
+[[ "$(stat -c %i "$STOL_ROOT/projects/initialized/00-main")" == 256 ]]
+
+git init -q -b main "$HOME/source"
+echo original > "$HOME/source/tracked"
+git -C "$HOME/source" add tracked
+git -C "$HOME/source" commit -qm initial
+stol import "$HOME/source"
+
+cd "$STOL_ROOT/projects/source"
+[[ "$(stat -c %i 00-main)" == 256 ]]
+snapshot="$(stol new snapshot)"
+[[ "$(stat -c %i "$snapshot")" == 256 ]]
+[[ "$(git -C "$snapshot" branch --show-current)" == "$STOL_PREFIX/snapshot" ]]
+[[ -z "$(git -C "$snapshot" status --porcelain)" ]]
+echo changed > "$snapshot/tracked"
+[[ "$(cat 00-main/tracked)" == original ]]
+stol rm snapshot --force
+[[ ! -e "$snapshot" ]]
+[[ ! -e .repo/.git/worktrees/snapshot ]]
+BTRFS_TEST

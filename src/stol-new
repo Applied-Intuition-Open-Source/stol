@@ -153,8 +153,14 @@ main() {
     git -C "$SOURCE_DIR" branch "$BRANCH"
   fi
 
-  # copy from master to the new directory
-  cp -a --reflink=always "$SOURCE_DIR" "$TREEPATH"
+  SNAPSHOT=""
+  if [[ "$(stat -f -c %T "$SOURCE_DIR")" == btrfs && "$(stat -c %i "$SOURCE_DIR")" == 256 ]]
+  then
+    btrfs subvolume snapshot "$SOURCE_DIR" "$TREEPATH"
+    SNAPSHOT=1
+  else
+    cp -a --reflink=always "$SOURCE_DIR" "$TREEPATH"
+  fi
 
   # create a new git worktree dir
   cp -a --reflink=always "$WTGITS/$SOURCE_DIR" "$WTGITS/$TREENAME"
@@ -170,7 +176,7 @@ main() {
 
   # and finally, relocate the index. this is only an optimization: an
   # unrelocated index is safe, git just repairs the stat info more slowly
-  if ! (cd "$TREEPATH" && stol-relocate-index "$WTGITS/$TREENAME/index")
+  if [[ -z "$SNAPSHOT" ]] && ! (cd "$TREEPATH" && stol-relocate-index "$WTGITS/$TREENAME/index")
   then
     echo >&2 'warning: stol-relocate-index failed; continuing without it'
     echo >&2 'git will repair the index itself, so the first git status may be slow'
