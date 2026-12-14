@@ -11,6 +11,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+#
+# Modified to allow loading scd without Zsh completion initialization.
 
 # Source this file from your shell config:
 #   source /path/to/stol.zsh
@@ -41,4 +43,6 @@ _scd() {
   fi
 }
 
-compdef _scd scd
+if (( $+functions[compdef] )); then
+  compdef _scd scd
+fi
