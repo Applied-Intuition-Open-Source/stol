@@ -55,25 +55,70 @@ make install PREFIX=/usr/local
 
 Be sure to follow the post-install instructions to finish setting up your environment.
 
+### Nix
+
+On Linux, install with Nix flakes:
+
+```sh
+nix profile install github:Applied-Intuition-Open-Source/stol
+```
+
+Use the [Setup](#setup) instructions to provision a reflink-capable filesystem.
+Set `STOL_ROOT` to its mount point in your shell, and source `share/stol/stol.bash`, `stol.zsh`, or `stol.fish` from the installed package to enable `scd` and its completions.
+
+For declarative installation, add `inputs.stol.url = "github:Applied-Intuition-Open-Source/stol";` to your flake and add this Home Manager configuration, assuming `stol` is the flake input:
+
+```nix
+{
+  imports = [ stol.homeManagerModules.default ];
+  programs.stol = {
+    enable = true;
+    root = "/mnt/work";
+  };
+}
+```
+
+Home Manager exports `STOL_ROOT` and loads `scd` and its completions for the Bash, Zsh, and Fish configurations it manages.
+Set `home.shell.enableShellIntegration = false;` to skip all shell integrations, or use `programs.stol.enableBashIntegration`, `enableZshIntegration`, and `enableFishIntegration` to control them individually.
+Use `stol import` and `stol sync` to manage repositories as usual.
+
+On NixOS, you can set up the worktree directory on an existing reflink-capable filesystem:
+
+```nix
+{
+  imports = [ stol.nixosModules.default ];
+  services.stol = {
+    enable = true;
+    root = "/mnt/work";
+    user = "alice";
+  };
+}
+```
+
+Use the same root in both configurations.
+The NixOS module does not create images or mount filesystems.
+It sets directory ownership and gives newly created directories mode `0700` without changing the mode of existing directories.
+
 ## Setup
 
 With stol installed, provision the reflink-capable filesystem it will use for
 `$STOL_ROOT`. By convention we mount it at `/mnt/work`, but any location works as
 long as your user owns the mount point.
 
-First create the mount point:
+For a loopback image, choose a mount point whose parent directory you can write to: `stol create-image` creates the image alongside the mount point, not inside it.
+Run `stol create-image` as your regular user, then mount the image and set ownership of the mounted filesystem:
 
 ```sh
-sudo mkdir /mnt/work
-sudo chown $USER:$USER /mnt/work
+export STOL_ROOT="$HOME/stol-work"
+mkdir -p "$STOL_ROOT"
+stol create-image
+sudo mount -o loop "${STOL_ROOT}.img" "$STOL_ROOT"
+sudo chown "$(id -u):$(id -g)" "$STOL_ROOT"
 ```
 
-Then provision the filesystem with one of the helpers (see the two options
-above) and mount it there:
+Keep `STOL_ROOT` set to the same path in your shell configuration.
 
-- `stol create-image`: create and format a disk image
-- `stol format-drive`: format a dedicated physical disk
-
+For a dedicated disk, format the device with `stol format-drive`, then mount the filesystem at your chosen `STOL_ROOT` and give your user ownership of the mounted directory.
 `stol format-drive` must run as root. Be careful to use the correct disk in
 this command, or you may lose data.
 

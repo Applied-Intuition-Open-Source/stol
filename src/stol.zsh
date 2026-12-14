@@ -41,4 +41,6 @@ _scd() {
   fi
 }
 
-compdef _scd scd
+if (( $+functions[compdef] )); then
+  compdef _scd scd
+fi
