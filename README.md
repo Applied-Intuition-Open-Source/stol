@@ -15,7 +15,10 @@ There are two ways to provide one.
 
 `stol` contains helpers for both options.
 
-Although `stol` has only been tested on XFS, it may be possible to use other filesystems like btrfs.
+On an existing Btrfs filesystem, `stol import` and `stol init` create the
+`00-*` template worktree as a subvolume. `stol new` snapshots that subvolume
+instead of making a reflink copy. Existing templates that are ordinary
+directories continue to use reflink copies.
 
 ## Install
 
@@ -29,6 +32,7 @@ sudo apt install liburing-dev gcc make
 
 At runtime stol uses:
 - `git`: required
+- `btrfs-progs`: required for Btrfs subvolume support
 - `xfsprogs`: required for most users. supports `stol create-image` and `stol format-drive`
 - `sgdisk`: required only for `stol format-drive`
 - `gh`:  optional, supports worktree creation by github PR URL

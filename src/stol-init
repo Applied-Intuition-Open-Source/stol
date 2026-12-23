@@ -73,7 +73,13 @@ git init -b "$BRANCH" "$REPO_PATH"
 git -C "$REPO_PATH" commit --allow-empty -m "init"
 git -C "$REPO_PATH" switch --detach HEAD
 # branch 'rel/1.0' becomes dir '00-rel--1.0'
-git -C "$REPO_PATH" worktree add "$DST_PROJ_PATH/00-${BRANCH//\//--}" "$BRANCH"
+TREE_PATH="$DST_PROJ_PATH/00-${BRANCH//\//--}"
+# on btrfs, make the template worktree a subvolume so stol new can snapshot it
+if [[ "$(stat -f -c %T "$DST_PROJ_PATH")" == btrfs ]]
+then
+  btrfs subvolume create "$TREE_PATH"
+fi
+git -C "$REPO_PATH" worktree add "$TREE_PATH" "$BRANCH"
 
 set +x
 echo "stol dir: $DST_PROJ_PATH"

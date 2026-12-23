@@ -111,7 +111,12 @@ setup-project() {
 
   git -C "$repo_path" switch --detach HEAD # no branch in the main repo
   git -C "$repo_path" maintenance start || true # ok if this fails
-  git -C "$repo_path" worktree add "$dst_proj_path/00-${BRANCH//\//--}" "$BRANCH"
+  local tree_path="$dst_proj_path/00-${BRANCH//\//--}"
+  # on btrfs, make the template worktree a subvolume so stol new can snapshot it
+  if [[ "$(stat -f -c %T "$dst_proj_path")" == btrfs ]]; then
+    btrfs subvolume create "$tree_path"
+  fi
+  git -C "$repo_path" worktree add "$tree_path" "$BRANCH"
   set +x
 
   echo "stol dir: $dst_proj_path"
